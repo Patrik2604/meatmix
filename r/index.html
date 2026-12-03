@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Meat Mix – Recept</title>
+<link rel="stylesheet" href="../style.css">
+<link rel="icon" href="../icon.png">
+<style>
+  .btn { display: block; text-align: center; padding: 14px; border-radius: 10px; font-weight: bold; text-decoration: none; margin: 10px 0; }
+  .btn-open { background: #9f1239; color: #fff; }
+  .btn-store { background: #e7e5e4; color: #1c1917; }
+  .ing { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid #e7e5e4; }
+  .ing:last-child { border-bottom: 0; }
+  .ing span:last-child { white-space: nowrap; font-weight: bold; }
+  @media (prefers-color-scheme: dark) { .btn-store { background: #44403c; color: #fafaf9; } .ing { border-color: #44403c; } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <img src="../icon.png" alt="">
+  <div><h1>Meat Mix</h1><p id="tagline"></p></div>
+</div></header>
+<main class="wrap">
+  <div class="card" id="recipe" hidden>
+    <h2 id="name"></h2>
+    <p class="muted" id="perkg"></p>
+    <div id="list"></div>
+  </div>
+  <div class="card" id="invalid" hidden><p id="invalidText"></p></div>
+
+  <a class="btn btn-open" id="open" href="#" hidden></a>
+  <p class="muted" id="noapp"></p>
+  <a class="btn btn-store" id="ios" href="https://apps.apple.com/app/meat-mix/id6841162348">App Store</a>
+  <a class="btn btn-store" id="android" href="https://play.google.com/store/apps/details?id=hr.miskulin.meatmix">Google Play</a>
+</main>
+<script>
+(function () {
+  var T = {
+    hr: ['Kalkulator začina za meso', 'Na 1 kg mesa', 'Otvori u aplikaciji', 'Nemate aplikaciju? Instalirajte Meat Mix pa ponovno otvorite poveznicu.', 'Poveznica na recept nije ispravna.', ','],
+    bs: ['Kalkulator začina za meso', 'Na 1 kg mesa', 'Otvori u aplikaciji', 'Nemate aplikaciju? Instalirajte Meat Mix pa ponovo otvorite link.', 'Link na recept nije ispravan.', ','],
+    sr: ['Kalkulator začina za meso', 'Na 1 kg mesa', 'Otvori u aplikaciji', 'Nemate aplikaciju? Instalirajte Meat Mix pa ponovo otvorite link.', 'Link na recept nije ispravan.', ','],
+    sl: ['Kalkulator začimb za meso', 'Na 1 kg mesa', 'Odpri v aplikaciji', 'Nimate aplikacije? Namestite Meat Mix in znova odprite povezavo.', 'Povezava do recepta ni veljavna.', ','],
+    de: ['Gewürzrechner für Fleisch', 'Pro 1 kg Fleisch', 'In der App öffnen', 'Keine App? Installiere Meat Mix und öffne den Link erneut.', 'Der Rezept-Link ist ungültig.', ','],
+    it: ['Calcolatore di spezie per la carne', 'Per 1 kg di carne', "Apri nell'app", "Non hai l'app? Installa Meat Mix e riapri il link.", 'Il link alla ricetta non è valido.', ','],
+    en: ['Spice calculator for meat', 'Per 1 kg of meat', 'Open in the app', "Don't have the app? Install Meat Mix, then open the link again.", 'This recipe link is not valid.', '.']
+  };
+  var code = (navigator.language || 'hr').toLowerCase().slice(0, 2);
+  var t = T[code] || T.en;
+  document.documentElement.lang = T[code] ? code : 'en';
+  document.getElementById('tagline').textContent = t[0];
+  document.getElementById('noapp').textContent = t[3];
+
+  var ua = navigator.userAgent;
+  var isAndroid = /Android/i.test(ua);
+  var isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isAndroid) document.getElementById('ios').hidden = true;
+  if (isIOS) document.getElementById('android').hidden = true;
+
+  var data = location.hash.replace(/^#(d=)?/, '');
+  var recipe = null;
+  try {
+    if (!/^[A-Za-z0-9_-]+$/.test(data)) throw 0;
+    var b64 = data.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    recipe = JSON.parse(new TextDecoder().decode(bytes));
+    if (recipe.v !== 1 || !Array.isArray(recipe.i)) throw 0;
+  } catch (e) { recipe = null; }
+
+  if (!recipe) {
+    document.getElementById('invalid').hidden = false;
+    document.getElementById('invalidText').textContent = t[4];
+    return;
+  }
+
+  function fmt(n, d) { return String(Math.round(n * Math.pow(10, d)) / Math.pow(10, d)).replace('.', t[5]); }
+  document.title = 'Meat Mix – ' + recipe.n;
+  document.getElementById('name').textContent = '🥩 ' + recipe.n;
+  document.getElementById('perkg').textContent = t[1];
+  var list = document.getElementById('list');
+  recipe.i.forEach(function (row) {
+    var div = document.createElement('div'); div.className = 'ing';
+    var a = document.createElement('span'); a.textContent = (row[2] ? row[2] + ' ' : '') + row[0];
+    var b = document.createElement('span'); b.textContent = fmt(row[1], 2) + ' % · ' + fmt(row[1] * 10, 1) + ' g';
+    div.appendChild(a); div.appendChild(b); list.appendChild(div);
+  });
+  document.getElementById('recipe').hidden = false;
+
+  var appUrl = 'meatmix://import?d=' + data;
+  if (isAndroid) {
+    appUrl = 'intent://import?d=' + data + '#Intent;scheme=meatmix;package=hr.miskulin.meatmix;S.browser_fallback_url=' +
+      encodeURIComponent('https://play.google.com/store/apps/details?id=hr.miskulin.meatmix') + ';end';
+  }
+  var open = document.getElementById('open');
+  open.textContent = t[2];
+  open.href = appUrl;
+  open.hidden = false;
+  // Na mobitelu odmah pokušaj otvoriti aplikaciju; gumb ostaje ako to ne uspije.
+  if (isAndroid || isIOS) setTimeout(function () { location.href = appUrl; }, 300);
+})();
+</script>
+</body>
+</html>
